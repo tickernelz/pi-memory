@@ -2,13 +2,8 @@ import type { ExtensionAPI } from "@mariozechner/pi-coding-agent";
 import type { TextContent } from "@mariozechner/pi-ai";
 import { Type } from "@sinclair/typebox";
 import { MemoryManager } from "./MemoryManager.js";
-import { BootstrapManager } from "./BootstrapManager.js";
 
-export function registerMemoryTool(
-  pi: ExtensionAPI,
-  memoryManager: MemoryManager,
-  bootstrapManager: BootstrapManager
-): void {
+export function registerMemoryTool(pi: ExtensionAPI, memoryManager: MemoryManager): void {
   pi.registerTool({
     name: "memory",
     label: "Memory",
@@ -84,33 +79,6 @@ export function registerMemoryTool(
             details: {},
           };
       }
-    },
-  });
-
-  pi.registerTool({
-    name: "memory_complete_setup",
-    label: "Complete Memory Setup",
-    description: "Delete BOOTSTRAP.md after first-time setup is complete",
-    parameters: Type.Object({}),
-    async execute(_toolCallId, _params, _signal, _onUpdate, _ctx) {
-      if (!bootstrapManager.isBootstrapNeeded()) {
-        return {
-          content: [
-            {
-              type: "text",
-              text: "No bootstrap file to remove. Setup already complete.",
-            } as TextContent,
-          ],
-          details: {},
-        };
-      }
-      bootstrapManager.completeBootstrap();
-      return {
-        content: [
-          { type: "text", text: "Setup complete! BOOTSTRAP.md has been removed." } as TextContent,
-        ],
-        details: {},
-      };
     },
   });
 }

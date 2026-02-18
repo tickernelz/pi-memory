@@ -15,7 +15,7 @@ export default function (pi: ExtensionAPI) {
 
   contextInjector.registerHooks(pi);
 
-  registerMemoryTool(pi, memoryManager, bootstrapManager);
+  registerMemoryTool(pi, memoryManager);
 
   pi.on("session_start", async (_event, ctx) => {
     if (bootstrapManager.isBootstrapNeeded()) {

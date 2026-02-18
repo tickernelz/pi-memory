@@ -34,7 +34,7 @@ Ask the user:
 
 Once you've collected all the information:
 1. Write to IDENTITY.md, USER.md, and MEMORY.md using the memory tool
-2. Delete this BOOTSTRAP.md file
+2. Delete this BOOTSTRAP.md file manually using bash: \`rm <path-to-BOOTSTRAP.md>\`
 3. Confirm setup is complete to the user
 
 Be conversational and natural. Don't overwhelm with all questions at once.
@@ -93,10 +93,6 @@ export class BootstrapManager {
     this.memoryManager.writeFile(this.memoryManager.getMemoryPath(), MEMORY_TEMPLATE);
     this.memoryManager.writeFile(this.memoryManager.getIdentityPath(), IDENTITY_TEMPLATE);
     this.memoryManager.writeFile(this.memoryManager.getUserPath(), USER_TEMPLATE);
-  }
-
-  completeBootstrap(): void {
-    this.memoryManager.deleteFile(this.memoryManager.getBootstrapPath());
   }
 
   isBootstrapNeeded(): boolean {

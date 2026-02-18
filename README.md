@@ -86,10 +86,6 @@ memory --action search --query "PostgreSQL"
 memory --action list
 ```
 
-### `memory_complete_setup`
-
-Delete BOOTSTRAP.md after first-time setup is complete.
-
 ## First Run Flow
 
 1. Extension detects no MEMORY.md exists
