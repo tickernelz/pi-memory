@@ -8,8 +8,9 @@ Memory management extension for [pi coding agent](https://pi.dev/).
 - **Identity Management**: Define AI persona in IDENTITY.md
 - **User Profile**: Store user context in USER.md
 - **Daily Logging**: Track day-to-day activities in daily/YYYY-MM-DD.md
-- **Auto Context Injection**: Memory files automatically injected into system prompt
+- **Auto Context Injection**: MEMORY.md, IDENTITY.md, USER.md automatically injected into system prompt
 - **First Run Setup**: Interactive bootstrap process for new installations
+- **Cross-platform**: Works on Windows, macOS, and Linux
 
 ## Installation
 
@@ -43,7 +44,7 @@ Add to `~/.pi/settings.json`:
 | `IDENTITY.md` | AI identity (name, persona, behavioral rules) |
 | `USER.md` | User profile (name, preferences, context) |
 | `daily/YYYY-MM-DD.md` | Daily logs (day-to-day activities) |
-| `BOOTSTRAP.md` | First run setup (auto-deleted after setup) |
+| `BOOTSTRAP.md` | First run setup instructions (deleted after setup) |
 
 ## Tools
 
@@ -71,17 +72,20 @@ Unified memory management tool.
 
 **Examples:**
 
-```
+```bash
+# Read memory files
 memory --action read --target memory
 memory --action read --target identity
 memory --action read --target user
 memory --action read --target daily --date 2026-02-18
 
+# Write to memory files
 memory --action write --target memory --content "Remember to use PostgreSQL for all projects"
 memory --action write --target identity --content "- **Name**: Jarvis" --mode overwrite
 memory --action write --target user --content "- **Location**: New York (EST)"
 memory --action write --target daily --content "Fixed critical bug in auth module"
 
+# Search and list
 memory --action search --query "PostgreSQL"
 memory --action list
 ```
@@ -92,8 +96,18 @@ memory --action list
 2. Creates BOOTSTRAP.md with setup instructions
 3. AI reads BOOTSTRAP.md and asks user questions interactively
 4. AI writes to MEMORY.md, IDENTITY.md, USER.md
-5. AI calls `memory_complete_setup` to delete BOOTSTRAP.md
+5. AI deletes BOOTSTRAP.md manually
 6. Setup complete
+
+## Context Injection
+
+The following files are automatically injected into the system prompt at session start:
+
+- `MEMORY.md` — Long-term memory
+- `IDENTITY.md` — AI identity
+- `USER.md` — User profile
+
+Daily logs are **not** auto-injected and must be accessed via the `memory` tool.
 
 ## License
 
