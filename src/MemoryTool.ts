@@ -13,11 +13,19 @@ export function registerMemoryTool(
     name: "memory",
     label: "Memory",
     description: [
-      "Manage memory files. Actions:",
-      "- 'read': Read MEMORY.md, IDENTITY.md, USER.md, daily log, or list all files",
-      "- 'write': Write to MEMORY.md or daily log (append or overwrite)",
-      "- 'search': Search across all memory files",
-      "- 'list': List all memory files",
+      "Manage memory files for persistent context across sessions.",
+      "",
+      "**Actions:**",
+      "- `read`: Read a memory file (memory, identity, user, daily, or list all)",
+      "- `write`: Write to a memory file (memory, identity, user, daily) with append or overwrite mode",
+      "- `search`: Search across all memory files",
+      "- `list`: List all memory files",
+      "",
+      "**Targets:**",
+      "- `memory`: MEMORY.md - Long-term memory (crucial facts, decisions, preferences)",
+      "- `identity`: IDENTITY.md - AI identity (name, persona, behavioral rules)",
+      "- `user`: USER.md - User profile (name, preferences, context)",
+      "- `daily`: daily/YYYY-MM-DD.md - Daily logs (day-to-day activities)",
     ].join("\n"),
     parameters: Type.Object({
       action: Type.Union(
@@ -31,11 +39,9 @@ export function registerMemoryTool(
             Type.Literal("identity"),
             Type.Literal("user"),
             Type.Literal("daily"),
-            Type.Literal("list"),
           ],
           {
-            description:
-              "Target file for read/write (memory=MEMORY.md, identity=IDENTITY.md, user=USER.md, daily=daily log)",
+            description: "Target file: memory, identity, user, or daily",
           }
         )
       ),
@@ -115,7 +121,7 @@ function handleRead(
 ): { content: TextContent[]; details: Record<string, unknown> } {
   const { target, date } = params;
 
-  if (target === "list" || !target) {
+  if (!target) {
     return handleList(memoryManager);
   }
 
@@ -177,13 +183,10 @@ function handleWrite(
     };
   }
 
-  if (!target || (target !== "memory" && target !== "daily")) {
+  if (!target) {
     return {
       content: [
-        {
-          type: "text",
-          text: `Write not supported for target: ${target}. Use 'memory' or 'daily'.`,
-        } as TextContent,
+        { type: "text", text: "Error: target is required for write action." } as TextContent,
       ],
       details: {},
     };
@@ -192,13 +195,35 @@ function handleWrite(
   let filePath: string;
   let displayName: string;
 
-  if (target === "memory") {
-    filePath = memoryManager.getMemoryPath();
-    displayName = "MEMORY.md";
-  } else {
-    const targetDate = date ?? memoryManager.todayStr();
-    filePath = memoryManager.getDailyPath(targetDate);
-    displayName = `daily/${targetDate}.md`;
+  switch (target) {
+    case "memory":
+      filePath = memoryManager.getMemoryPath();
+      displayName = "MEMORY.md";
+      break;
+    case "identity":
+      filePath = memoryManager.getIdentityPath();
+      displayName = "IDENTITY.md";
+      break;
+    case "user":
+      filePath = memoryManager.getUserPath();
+      displayName = "USER.md";
+      break;
+    case "daily": {
+      const targetDate = date ?? memoryManager.todayStr();
+      filePath = memoryManager.getDailyPath(targetDate);
+      displayName = `daily/${targetDate}.md`;
+      break;
+    }
+    default:
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Unknown target: ${target}. Use 'memory', 'identity', 'user', or 'daily'.`,
+          } as TextContent,
+        ],
+        details: {},
+      };
   }
 
   if (mode === "overwrite") {

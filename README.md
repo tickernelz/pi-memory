@@ -55,18 +55,33 @@ Unified memory management tool.
 
 | Action | Description | Parameters |
 |--------|-------------|------------|
-| `read` | Read memory file | `target`: memory, identity, user, daily, list |
-| `write` | Write to memory | `target`: memory or daily, `content`, `mode`: append/overwrite |
+| `read` | Read memory file | `target`: memory, identity, user, daily |
+| `write` | Write to memory file | `target`: memory, identity, user, daily; `content`; `mode`: append/overwrite |
 | `search` | Search memory files | `query`, `max_results` (optional) |
 | `list` | List all files | - |
+
+**Targets:**
+
+| Target | File | Purpose |
+|--------|------|---------|
+| `memory` | MEMORY.md | Long-term memory (crucial facts, decisions, preferences) |
+| `identity` | IDENTITY.md | AI identity (name, persona, behavioral rules) |
+| `user` | USER.md | User profile (name, preferences, context) |
+| `daily` | daily/YYYY-MM-DD.md | Daily logs (day-to-day activities) |
 
 **Examples:**
 
 ```
 memory --action read --target memory
+memory --action read --target identity
+memory --action read --target user
 memory --action read --target daily --date 2026-02-18
+
 memory --action write --target memory --content "Remember to use PostgreSQL for all projects"
+memory --action write --target identity --content "- **Name**: Jarvis" --mode overwrite
+memory --action write --target user --content "- **Location**: New York (EST)"
 memory --action write --target daily --content "Fixed critical bug in auth module"
+
 memory --action search --query "PostgreSQL"
 memory --action list
 ```
