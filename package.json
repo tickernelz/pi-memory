@@ -1,0 +1,44 @@
+{
+  "name": "@zhafron/pi-memory",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Memory management extension for pi coding agent",
+  "main": "src/index.ts",
+  "files": ["src", "templates", "README.md"],
+  "scripts": {
+    "build": "tsc --noEmit",
+    "format": "prettier --write \"src/**/*.ts\"",
+    "format:check": "prettier --check \"src/**/*.ts\"",
+    "lint": "eslint \"src/**/*.ts\"",
+    "prepare": "husky"
+  },
+  "keywords": ["pi", "coding-agent", "memory", "extension", "pi-package"],
+  "author": "zhafron",
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tickernelz/pi-memory.git"
+  },
+  "bugs": {
+    "url": "https://github.com/tickernelz/pi-memory/issues"
+  },
+  "dependencies": {
+    "@sinclair/typebox": "^0.34.48"
+  },
+  "devDependencies": {
+    "@mariozechner/pi-coding-agent": "^0.52.12",
+    "@mariozechner/pi-tui": "^0.52.12",
+    "@types/node": "^22.19.11",
+    "eslint": "^9.39.2",
+    "husky": "^9.1.7",
+    "prettier": "^3.8.1",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.56.0"
+  },
+  "pi": {
+    "extensions": ["./src/index.ts"]
+  }
+}
