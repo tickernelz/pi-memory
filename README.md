@@ -1,5 +1,9 @@
 # pi-memory
 
+[![npm version](https://img.shields.io/npm/v/@zhafron/pi-memory)](https://www.npmjs.com/package/@zhafron/pi-memory)
+[![npm downloads](https://img.shields.io/npm/dm/@zhafron/pi-memory)](https://www.npmjs.com/package/@zhafron/pi-memory)
+[![license](https://img.shields.io/npm/l/@zhafron/pi-memory)](https://www.npmjs.com/package/@zhafron/pi-memory)
+
 Memory management extension for [pi coding agent](https://pi.dev/).
 
 ## Features
