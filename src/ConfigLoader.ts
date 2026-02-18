@@ -15,7 +15,7 @@ function expandTilde(filePath: string): string {
   return filePath;
 }
 
-const SETTINGS_FILE = path.join(getHomeDir(), ".pi", "settings.json");
+const SETTINGS_FILE = path.join(getHomeDir(), ".pi", "agent", "settings.json");
 
 export function loadConfig(): MemoryConfig {
   try {

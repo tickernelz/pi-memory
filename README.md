@@ -18,9 +18,15 @@ Memory management extension for [pi coding agent](https://pi.dev/).
 pi install git:github.com/tickernelz/pi-memory
 ```
 
+Or via npm:
+
+```bash
+pi install npm:@zhafron/pi-memory
+```
+
 ## Configuration
 
-Add to `~/.pi/settings.json`:
+Add to `~/.pi/agent/settings.json`:
 
 ```json
 {
