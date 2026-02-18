@@ -24,7 +24,7 @@ export default function (pi: ExtensionAPI) {
         "info"
       );
     } else {
-      ctx.ui.setStatus("memory", `Memory: ${config.memoryDir}`);
+      ctx.ui.setStatus("memory", `| Memory: ${config.memoryDir} |`);
     }
   });
 }
