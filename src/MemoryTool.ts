@@ -1,281 +1,245 @@
-import type { ExtensionAPI } from "@mariozechner/pi-coding-agent";
-import type { TextContent } from "@mariozechner/pi-ai";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { TextContent } from "@earendil-works/pi-ai";
 import { Type } from "@sinclair/typebox";
 import { MemoryManager } from "./MemoryManager.js";
+
+type ToolResult = { content: TextContent[]; details: Record<string, unknown> };
+
+function text(s: string, details: Record<string, unknown> = {}): ToolResult {
+  return { content: [{ type: "text", text: s } as TextContent], details };
+}
+
+function parseTags(raw: string | undefined): string[] | undefined {
+  if (raw === undefined) return undefined;
+  return raw
+    .split(",")
+    .map((t) => t.trim())
+    .filter(Boolean);
+}
+
+function parseScope(raw: string | undefined): "all" | "global" | "project" | undefined {
+  if (raw === undefined) return undefined;
+  if (raw === "all" || raw === "global" || raw === "project") return raw;
+  return undefined;
+}
 
 export function registerMemoryTool(pi: ExtensionAPI, memoryManager: MemoryManager): void {
   pi.registerTool({
     name: "memory",
     label: "Memory",
     description: [
-      "Manage memory files for persistent context across sessions.",
+      "Manage long-term embedded memory plus daily journal.",
       "",
       "**Actions:**",
-      "- `read`: Read a memory file (memory, identity, user, daily, or list all)",
-      "- `write`: Write to a memory file (memory, identity, user, daily) with append or overwrite mode",
-      "- `search`: Search across all memory files",
-      "- `list`: List all memory files",
+      '- `remember`: create new entry (auto-embedded). Required: `content`. Optional: `summary`, `tags` (comma list), `scope` ("global" or "project:<name>", defaults to global).',
+      '- `recall`: semantic search by `query` (top-k cosine similarity) OR fetch by `id`. Optional: `max_results` (default 5), `scope` ("all"|"global"|"project", default "project").',
+      "- `update`: modify entry by `id`. Any of `content`, `summary`, `tags`, `scope` may be provided. Re-embeds when content/summary/tags change.",
+      "- `forget`: delete entry by `id`.",
+      "- `list`: list catalog. Optional: `tag`, `scope`.",
+      "- `daily`: journal. With `content` appends; without, reads. Optional: `date` (YYYY-MM-DD, default today).",
+      "- `rebuild_index`: re-embed every entry from disk (recovery).",
       "",
-      "**Targets:**",
-      "- `memory`: MEMORY.md - Long-term memory (crucial facts, decisions, preferences)",
-      "- `identity`: IDENTITY.md - AI identity (name, persona, behavioral rules)",
-      "- `user`: USER.md - User profile (name, preferences, context)",
-      "- `daily`: daily/YYYY-MM-DD.md - Daily logs (day-to-day activities)",
+      "Entries are markdown files in `entries/` with YAML frontmatter. Vectors live in `index/vectors.json`. Catalog at `index/meta.json`.",
     ].join("\n"),
     parameters: Type.Object({
       action: Type.Union(
-        [Type.Literal("read"), Type.Literal("write"), Type.Literal("search"), Type.Literal("list")],
+        [
+          Type.Literal("remember"),
+          Type.Literal("recall"),
+          Type.Literal("update"),
+          Type.Literal("forget"),
+          Type.Literal("list"),
+          Type.Literal("daily"),
+          Type.Literal("rebuild_index"),
+        ],
         { description: "Action to perform" }
       ),
-      target: Type.Optional(
-        Type.Union(
-          [
-            Type.Literal("memory"),
-            Type.Literal("identity"),
-            Type.Literal("user"),
-            Type.Literal("daily"),
-          ],
-          {
-            description: "Target file: memory, identity, user, or daily",
-          }
-        )
+      content: Type.Optional(Type.String({ description: "Body content (remember/update/daily)" })),
+      summary: Type.Optional(Type.String({ description: "One-line summary (remember/update)" })),
+      tags: Type.Optional(
+        Type.String({ description: "Comma-separated tags (remember/update/list filter)" })
       ),
-      content: Type.Optional(Type.String({ description: "Content to write (for write action)" })),
-      mode: Type.Optional(
-        Type.Union([Type.Literal("append"), Type.Literal("overwrite")], {
-          description: "Write mode (default: append)",
+      scope: Type.Optional(
+        Type.String({
+          description:
+            'For remember/update: "global" or "project:<name>". For recall/list: "all"|"global"|"project".',
         })
       ),
-      date: Type.Optional(
-        Type.String({ description: "Date for daily log (YYYY-MM-DD), defaults to today" })
+      id: Type.Optional(Type.String({ description: "Entry id (recall/update/forget)" })),
+      query: Type.Optional(Type.String({ description: "Semantic query (recall)" })),
+      max_results: Type.Optional(
+        Type.Number({
+          description: "Max results for recall/list (default 5 for recall, 50 for list)",
+        })
       ),
-      query: Type.Optional(Type.String({ description: "Search query (for search action)" })),
-      max_results: Type.Optional(Type.Number({ description: "Max search results (default: 20)" })),
+      tag: Type.Optional(Type.String({ description: "Filter by single tag (list)" })),
+      date: Type.Optional(
+        Type.String({ description: "Daily date YYYY-MM-DD (defaults to today)" })
+      ),
     }),
     async execute(_toolCallId, params, _signal, _onUpdate, _ctx) {
       memoryManager.ensureDirectories();
       const p = params as {
         action: string;
-        target?: string;
         content?: string;
-        mode?: string;
-        date?: string;
+        summary?: string;
+        tags?: string;
+        scope?: string;
+        id?: string;
         query?: string;
         max_results?: number;
+        tag?: string;
+        date?: string;
       };
 
-      switch (p.action) {
-        case "read":
-          return handleRead(p, memoryManager);
-        case "write":
-          return handleWrite(p, memoryManager);
-        case "search":
-          return handleSearch(p, memoryManager);
-        case "list":
-          return handleList(memoryManager);
-        default:
-          return {
-            content: [{ type: "text", text: `Unknown action: ${p.action}` } as TextContent],
-            details: {},
-          };
+      try {
+        switch (p.action) {
+          case "remember":
+            return await handleRemember(p, memoryManager);
+          case "recall":
+            return await handleRecall(p, memoryManager);
+          case "update":
+            return await handleUpdate(p, memoryManager);
+          case "forget":
+            return handleForget(p, memoryManager);
+          case "list":
+            return handleList(p, memoryManager);
+          case "daily":
+            return handleDaily(p, memoryManager);
+          case "rebuild_index":
+            return await handleRebuild(memoryManager);
+          default:
+            return text(`Unknown action: ${p.action}`);
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        return text(`Error: ${msg}`);
       }
     },
   });
 }
 
-function handleRead(
-  params: { target?: string; date?: string },
-  memoryManager: MemoryManager
-): { content: TextContent[]; details: Record<string, unknown> } {
-  const { target, date } = params;
-
-  if (!target) {
-    return handleList(memoryManager);
-  }
-
-  let filePath: string;
-  let displayName: string;
-
-  switch (target) {
-    case "memory":
-      filePath = memoryManager.getMemoryPath();
-      displayName = "MEMORY.md";
-      break;
-    case "identity":
-      filePath = memoryManager.getIdentityPath();
-      displayName = "IDENTITY.md";
-      break;
-    case "user":
-      filePath = memoryManager.getUserPath();
-      displayName = "USER.md";
-      break;
-    case "daily": {
-      const targetDate = date ?? memoryManager.todayStr();
-      filePath = memoryManager.getDailyPath(targetDate);
-      displayName = `daily/${targetDate}.md`;
-      break;
-    }
-    default:
-      return {
-        content: [{ type: "text", text: `Unknown target: ${target}` } as TextContent],
-        details: {},
-      };
-  }
-
-  const content = memoryManager.readFile(filePath);
-  if (!content) {
-    return {
-      content: [{ type: "text", text: `${displayName} not found or empty.` } as TextContent],
-      details: {},
-    };
-  }
-
-  return {
-    content: [{ type: "text", text: content } as TextContent],
-    details: { path: filePath, target },
-  };
+async function handleRemember(
+  p: { content?: string; summary?: string; tags?: string; scope?: string },
+  mm: MemoryManager
+): Promise<ToolResult> {
+  if (!p.content) return text("Error: `content` is required for remember.");
+  const tags = parseTags(p.tags);
+  // For remember, scope is a literal scope string (e.g. "global", "project:foo"), not the filter enum.
+  const scope = p.scope && p.scope !== "all" && p.scope !== "project" ? p.scope : undefined;
+  const entry = await mm.remember({
+    content: p.content,
+    summary: p.summary,
+    tags,
+    scope,
+  });
+  return text(
+    `Remembered \`${entry.id}\` [${entry.tags.join(", ")}] <${entry.scope}>\n${entry.summary}`,
+    { id: entry.id, scope: entry.scope }
+  );
 }
 
-function handleWrite(
-  params: { target?: string; content?: string; mode?: string; date?: string },
-  memoryManager: MemoryManager
-): { content: TextContent[]; details: Record<string, unknown> } {
-  const { target, content, mode, date } = params;
-
-  if (!content) {
-    return {
-      content: [
-        { type: "text", text: "Error: content is required for write action." } as TextContent,
-      ],
-      details: {},
-    };
+async function handleRecall(
+  p: { id?: string; query?: string; max_results?: number; scope?: string },
+  mm: MemoryManager
+): Promise<ToolResult> {
+  if (p.id) {
+    const entry = mm.recallById(p.id);
+    if (!entry) return text(`No entry found for id \`${p.id}\`.`);
+    return text(formatEntryFull(entry), { id: entry.id });
   }
-
-  if (!target) {
-    return {
-      content: [
-        { type: "text", text: "Error: target is required for write action." } as TextContent,
-      ],
-      details: {},
-    };
-  }
-
-  let filePath: string;
-  let displayName: string;
-
-  switch (target) {
-    case "memory":
-      filePath = memoryManager.getMemoryPath();
-      displayName = "MEMORY.md";
-      break;
-    case "identity":
-      filePath = memoryManager.getIdentityPath();
-      displayName = "IDENTITY.md";
-      break;
-    case "user":
-      filePath = memoryManager.getUserPath();
-      displayName = "USER.md";
-      break;
-    case "daily": {
-      const targetDate = date ?? memoryManager.todayStr();
-      filePath = memoryManager.getDailyPath(targetDate);
-      displayName = `daily/${targetDate}.md`;
-      break;
-    }
-    default:
-      return {
-        content: [
-          {
-            type: "text",
-            text: `Unknown target: ${target}. Use 'memory', 'identity', 'user', or 'daily'.`,
-          } as TextContent,
-        ],
-        details: {},
-      };
-  }
-
-  if (mode === "overwrite") {
-    const timestamp = new Date()
-      .toISOString()
-      .replace("T", " ")
-      .replace(/\.\d+Z$/, "");
-    memoryManager.writeFile(filePath, `<!-- last updated: ${timestamp} -->\n${content}`);
-  } else {
-    memoryManager.appendFile(filePath, content);
-  }
-
-  return {
-    content: [
-      {
-        type: "text",
-        text: `${mode === "overwrite" ? "Wrote to" : "Appended to"} ${displayName}`,
-      } as TextContent,
-    ],
-    details: { path: filePath, target, mode: mode ?? "append" },
-  };
+  if (!p.query) return text("Error: `query` or `id` is required for recall.");
+  const k = p.max_results ?? 5;
+  const scope = parseScope(p.scope) ?? "project";
+  const results = await mm.recallByQuery(p.query, k, scope);
+  if (results.length === 0) return text(`No matches for "${p.query}" (scope=${scope}).`);
+  const blocks = results.map(
+    ({ entry, score }) =>
+      `### \`${entry.id}\` (score ${score.toFixed(3)}) [${entry.tags.join(", ")}] <${entry.scope}>\n**${entry.summary}**\n\n${entry.body}`
+  );
+  return text(`Top ${results.length} for "${p.query}":\n\n${blocks.join("\n\n---\n\n")}`, {
+    query: p.query,
+    count: results.length,
+  });
 }
 
-function handleSearch(
-  params: { query?: string; max_results?: number },
-  memoryManager: MemoryManager
-): { content: TextContent[]; details: Record<string, unknown> } {
-  const { query, max_results } = params;
-
-  if (!query) {
-    return {
-      content: [
-        { type: "text", text: "Error: query is required for search action." } as TextContent,
-      ],
-      details: {},
-    };
-  }
-
-  const results = memoryManager.searchFiles(query, max_results ?? 20);
-
-  if (results.length === 0) {
-    return {
-      content: [{ type: "text", text: `No results for "${query}".` } as TextContent],
-      details: { query },
-    };
-  }
-
-  const output = results.map((r) => `${r.file}:${r.line}: ${r.text}`).join("\n");
-  return {
-    content: [
-      { type: "text", text: `Found ${results.length} results:\n\n${output}` } as TextContent,
-    ],
-    details: { query, count: results.length },
-  };
+async function handleUpdate(
+  p: { id?: string; content?: string; summary?: string; tags?: string; scope?: string },
+  mm: MemoryManager
+): Promise<ToolResult> {
+  if (!p.id) return text("Error: `id` is required for update.");
+  const tags = parseTags(p.tags);
+  const scope = p.scope && p.scope !== "all" && p.scope !== "project" ? p.scope : undefined;
+  const updated = await mm.update(p.id, {
+    content: p.content,
+    summary: p.summary,
+    tags,
+    scope,
+  });
+  if (!updated) return text(`No entry found for id \`${p.id}\`.`);
+  return text(`Updated \`${updated.id}\`\n${updated.summary}`, { id: updated.id });
 }
 
-function handleList(memoryManager: MemoryManager): {
-  content: TextContent[];
-  details: Record<string, unknown>;
-} {
-  const files = memoryManager.listFiles();
-  const parts: string[] = [];
+function handleForget(p: { id?: string }, mm: MemoryManager): ToolResult {
+  if (!p.id) return text("Error: `id` is required for forget.");
+  const ok = mm.forget(p.id);
+  return text(ok ? `Forgot \`${p.id}\`.` : `No entry found for id \`${p.id}\`.`, { id: p.id });
+}
 
-  if (files.root.length > 0) {
-    parts.push(`Root files:\n${files.root.map((f) => `- ${f}`).join("\n")}`);
+function handleList(
+  p: { scope?: string; tag?: string; max_results?: number },
+  mm: MemoryManager
+): ToolResult {
+  const scope = parseScope(p.scope) ?? "project";
+  const metas = mm.listMeta(scope, p.tag);
+  if (metas.length === 0) {
+    return text(`No entries (scope=${scope}${p.tag ? `, tag=${p.tag}` : ""}).`);
   }
+  const cap = p.max_results ?? 50;
+  const shown = metas.slice(0, cap);
+  const lines = shown.map((m) => {
+    const tags = m.tags.length ? ` [${m.tags.join(", ")}]` : "";
+    return `- \`${m.id}\`${tags} <${m.scope}> — ${m.summary}`;
+  });
+  const more = metas.length > shown.length ? `\n\n_(+${metas.length - shown.length} more)_` : "";
+  return text(`${metas.length} entries (scope=${scope}):\n\n${lines.join("\n")}${more}`, {
+    count: metas.length,
+    scope,
+  });
+}
 
-  if (files.daily.length > 0) {
-    const displayDaily = files.daily.slice(0, 10);
-    const more = files.daily.length > 10 ? `\n  ... and ${files.daily.length - 10} more` : "";
-    parts.push(
-      `Daily logs (${files.daily.length}):\n${displayDaily.map((f) => `- daily/${f}`).join("\n")}${more}`
-    );
+function handleDaily(p: { content?: string; date?: string }, mm: MemoryManager): ToolResult {
+  const date = p.date ?? mm.todayStr();
+  if (p.content) {
+    mm.appendDaily(date, p.content);
+    return text(`Appended to daily/${date}.md`, { date });
   }
+  const content = mm.readDaily(date);
+  if (!content) return text(`daily/${date}.md not found or empty.`, { date });
+  return text(content, { date });
+}
 
-  if (parts.length === 0) {
-    return {
-      content: [{ type: "text", text: "No memory files found." } as TextContent],
-      details: {},
-    };
-  }
+async function handleRebuild(mm: MemoryManager): Promise<ToolResult> {
+  const { count } = await mm.rebuildIndex();
+  return text(`Rebuilt index: ${count} entries re-embedded.`, { count });
+}
 
-  return {
-    content: [{ type: "text", text: parts.join("\n\n") } as TextContent],
-    details: { rootCount: files.root.length, dailyCount: files.daily.length },
-  };
+function formatEntryFull(entry: {
+  id: string;
+  tags: string[];
+  scope: string;
+  summary: string;
+  body: string;
+  created: string;
+  updated: string;
+  accessed: number;
+}): string {
+  const tags = entry.tags.length ? ` [${entry.tags.join(", ")}]` : "";
+  return [
+    `### \`${entry.id}\`${tags} <${entry.scope}>`,
+    `**${entry.summary}**`,
+    `_created ${entry.created} • updated ${entry.updated} • accessed ${entry.accessed}_`,
+    ``,
+    entry.body,
+  ].join("\n");
 }

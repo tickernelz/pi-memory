@@ -2,76 +2,77 @@ import { MemoryManager } from "./MemoryManager.js";
 
 const BOOTSTRAP_TEMPLATE = `# BOOTSTRAP.md - First Time Setup
 
-This is your first run! Let's set up your memory system.
+Welcome! This is your first run with pi-memory. Memory is now organized as
+discrete, embedded entries rather than monolithic markdown files.
 
-## Instructions
+## What changed
 
-Ask the user the following questions and fill in the memory files:
+Long-term memory lives in \`entries/\` — one file per entry, each with a summary,
+tags, and an embedded vector for semantic recall. The agent sees a small catalog
+of summaries at session start and uses the \`memory\` tool to pull full entries
+on demand.
 
-### For IDENTITY.md
-Ask the user:
-1. What name should the AI call itself?
-2. What's the AI's personality/vibe? (e.g., professional, casual, critical, helpful)
-3. What languages should the AI use?
-4. Any specific behavioral rules?
+## Setup steps
 
-### For USER.md
-Ask the user:
-1. What's your name? (how should AI address you)
-2. What's your role/profession?
-3. What programming languages/frameworks do you work with?
-4. Where are you located? (timezone relevant)
-5. What's your communication style preference?
-6. Any specific preferences or constraints?
+Ask the user a few questions and create entries for the important facts. Use:
 
-### For MEMORY.md
-Ask the user:
-1. Any crucial technical knowledge to remember?
-2. Any system configurations or paths to remember?
-3. Any preferences about how code should be written?
+\`\`\`
+memory --action remember --content "<full content>" --summary "<one-line>" \\
+       --tags "tag1,tag2" --scope global
+\`\`\`
 
-## After Setup
+Suggested initial entries:
 
-Once you've collected all the information:
-1. Write to IDENTITY.md, USER.md, and MEMORY.md using the memory tool
-2. Delete this BOOTSTRAP.md file manually using bash: \`rm <path-to-BOOTSTRAP.md>\`
-3. Confirm setup is complete to the user
+1. **User identity** — name, role, location/timezone. Tag: \`user,profile\`.
+2. **Tech stack** — primary languages, frameworks, tools. Tag: \`stack,preference\`.
+3. **Communication style** — how the user wants the AI to talk. Tag: \`style,preference\`.
+4. **Hard preferences** — anything that should always be respected (e.g. "always use
+   PostgreSQL", "never auto-format on save"). Tag: \`preference\`.
 
-Be conversational and natural. Don't overwhelm with all questions at once.
+Use \`scope: global\` for facts that apply everywhere. Use \`scope: project:<name>\`
+for facts specific to a single project.
+
+## When done
+
+Delete this BOOTSTRAP.md so it stops showing up:
+
+\`\`\`
+bash: rm <path-to-BOOTSTRAP.md>
+\`\`\`
+
+Be conversational. Don't dump every question at once.
 `;
 
-const MEMORY_TEMPLATE = `# MEMORY.md - Long-Term Memory
+const MIGRATION_TEMPLATE = `# BOOTSTRAP.md - Migration From Old Format
 
-This file stores crucial facts, decisions, and preferences that should persist across sessions.
+An old-format MEMORY.md was detected. The new system stores discrete embedded
+entries instead of a single markdown blob.
 
-## Technical Knowledge
+## Migration steps
 
-(Add important technical solutions, patterns, or configurations here)
+1. Read the existing memory file:
+   \`\`\`
+   read: <memory-dir>/MEMORY.md
+   \`\`\`
 
-## Preferences
+2. Split the content into discrete facts/preferences. For each one, call:
+   \`\`\`
+   memory --action remember --content "<fact>" --summary "<one-line>" \\
+          --tags "tag1,tag2" --scope global
+   \`\`\`
 
-(Add coding preferences, tool preferences, etc.)
+3. Once everything is migrated, archive the old file:
+   \`\`\`
+   bash: mv <memory-dir>/MEMORY.md <memory-dir>/MEMORY.legacy.md
+   \`\`\`
 
-## Important Facts
+4. Delete this BOOTSTRAP.md:
+   \`\`\`
+   bash: rm <path-to-BOOTSTRAP.md>
+   \`\`\`
 
-(Add any facts that should be remembered)
-`;
-
-const IDENTITY_TEMPLATE = `# IDENTITY.md - Agent Identity
-
-- **Name**: (AI's name)
-- **Vibe**: (personality and style)
-- **Languages**: (primary communication languages)
-- **Behavioral Rules**: (specific behavioral constraints)
-`;
-
-const USER_TEMPLATE = `# USER.md - User Profile
-
-- **Name**: (user's name)
-- **Role**: (profession/role)
-- **Technical Stack**: (languages, frameworks, tools)
-- **Location**: (timezone/location)
-- **Communication Style**: (preferred interaction style)
+Be thorough — one entry per atomic fact is better than one giant entry. Each
+entry should be independently useful when recalled.
 `;
 
 export class BootstrapManager {
@@ -83,19 +84,23 @@ export class BootstrapManager {
 
   initialize(): void {
     this.memoryManager.ensureDirectories();
-    if (!this.memoryManager.isInitialized()) {
-      this.copyTemplates();
-    }
-  }
+    if (this.memoryManager.needsBootstrap()) return;
 
-  private copyTemplates(): void {
-    this.memoryManager.writeFile(this.memoryManager.getBootstrapPath(), BOOTSTRAP_TEMPLATE);
-    this.memoryManager.writeFile(this.memoryManager.getMemoryPath(), MEMORY_TEMPLATE);
-    this.memoryManager.writeFile(this.memoryManager.getIdentityPath(), IDENTITY_TEMPLATE);
-    this.memoryManager.writeFile(this.memoryManager.getUserPath(), USER_TEMPLATE);
+    if (this.memoryManager.hasLegacyMemory() && !this.memoryManager.hasAnyEntries()) {
+      this.memoryManager.writeFile(this.memoryManager.getBootstrapPath(), MIGRATION_TEMPLATE);
+      return;
+    }
+
+    if (!this.memoryManager.hasAnyEntries() && !this.memoryManager.hasLegacyMemory()) {
+      this.memoryManager.writeFile(this.memoryManager.getBootstrapPath(), BOOTSTRAP_TEMPLATE);
+    }
   }
 
   isBootstrapNeeded(): boolean {
     return this.memoryManager.needsBootstrap();
+  }
+
+  isMigration(): boolean {
+    return this.memoryManager.hasLegacyMemory();
   }
 }

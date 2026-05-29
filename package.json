@@ -1,6 +1,6 @@
 {
-  "name": "@zhafron/pi-memory",
-  "version": "1.0.2",
+  "name": "@schoolblues/pi-memory",
+  "version": "2.0.0",
   "type": "module",
   "description": "Memory management extension for pi coding agent",
   "main": "src/index.ts",
@@ -13,24 +13,26 @@
     "prepare": "husky"
   },
   "keywords": ["pi", "coding-agent", "memory", "extension", "pi-package"],
-  "author": "zhafron",
+  "author": "schoolblues",
   "license": "MIT",
   "publishConfig": {
     "access": "public"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/tickernelz/pi-memory.git"
+    "url": "https://github.com/schoolblues/pi-memory.git"
   },
   "bugs": {
-    "url": "https://github.com/tickernelz/pi-memory/issues"
+    "url": "https://github.com/schoolblues/pi-memory/issues"
   },
   "dependencies": {
-    "@sinclair/typebox": "^0.34.48"
+    "@sinclair/typebox": "^0.34.48",
+    "@huggingface/transformers": "^3.5.0"
   },
   "devDependencies": {
-    "@mariozechner/pi-coding-agent": "^0.52.12",
-    "@mariozechner/pi-tui": "^0.52.12",
+    "@earendil-works/pi-ai": "^0.75.5",
+    "@earendil-works/pi-coding-agent": "^0.75.4",
+    "@earendil-works/pi-tui": "^0.75.4",
     "@types/node": "^22.19.11",
     "eslint": "^9.39.2",
     "husky": "^9.1.7",
